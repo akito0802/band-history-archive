@@ -76,6 +76,23 @@ function showArrangementForSong(show,name,entry){
  const target=normalize(name);
  return lines.map(parse).find(a=>a[0]&&(normalize(a[0])===target||normalize(a[1])===target))||null;
 }
+function tourPerformanceLabels(show){
+ const norm=x=>String(x||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');
+ const key=x=>norm(String(x||'').replace(/^\d+[.．、)）]\s*/,'').replace(/\s*\(未\)\s*$/,''));
+ const group=x=>norm(x.tour)?'tour:'+norm(x.tour):'show:'+x.id;
+ const valid=x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''));
+ if(!valid(show))return new Map();
+ const covers=new Set(records.filter(x=>x.type==='songs'&&coverSongMark(x)).map(x=>key(x.name)));
+ const groups=new Map();
+ for(const x of records.filter(x=>x.type==='shows'&&valid(x))){
+ const id=group(x);let g=groups.get(id);if(!g){g={date:x.date,songs:new Map()};groups.set(id,g)}if(x.date<g.date)g.date=x.date;
+ for(const name of showSongKeys(x)){const k=key(name);if(!k||covers.has(k))continue;const old=g.songs.get(k);if(!old||x.date<old)g.songs.set(k,x.date)}
+ }
+ const current=groups.get(group(show)),out=new Map();if(!current)return out;
+ for(const [k,date] of current.songs){const prior=[...groups.entries()].filter(([id,g])=>id!==group(show)&&g.songs.has(k)&&g.songs.get(k)<date).map(([id,g])=>g.songs.get(k)).sort();const last=prior.at(-1);let gap='初演奏';if(last){const years=Number(date.slice(0,4))-Number(last.slice(0,4));gap=years===0?'同年再演':years+'年ぶり'}out.set(k,gap+' ／ 通算'+(prior.length+1)+'回目')}
+ return out;
+}
+function tourPerformanceHtml(show,name,entry){if(entry?.kind==='cover'||manualCoverInfo(name))return '';const k=String(name||'').replace(/^\d+[.．、)）]\s*/,'').replace(/\s*\(未\)\s*$/,'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');const label=tourPerformanceLabels(show).get(k);return label?'<small class="muted" style="display:block;font-size:.78em;margin-top:4px">'+esc(label)+'</small>':''}
 function showSetlistTrackHtml(show,name,entry){
  const parts=String(name||'').split(/[｜|]/).map(x=>x.trim());
  const match=showArrangementForSong(show,entry?.kind==='arrangement'?parts[0]:name,entry);
@@ -83,7 +100,7 @@ function showSetlistTrackHtml(show,name,entry){
  const original=match?.[0]||parts[0];
  const variant=match?.[1]||parts[1]||'';
  const display=arrangement?(variant&&variant.includes(original)?variant:original+(variant?' — '+variant:'')):name;
- return '<strong>'+esc(manualCoverInfo(display)?.title||display)+manualCoverLabel(display)+(entry?.kind==='song'?coverSongMark(records.find(x=>x.type==='songs'&&x.id===entry.id)||{}):'')+(entry?.kind==='unreleased'||entry?.kind==='pastUnreleased'?' (未)':'')+'</strong>'+(arrangement?'<small class="setlist-arrangement">ライブ限定アレンジ ／ 原曲：'+esc(original)+'</small>':'');
+ return '<strong>'+esc(manualCoverInfo(display)?.title||display)+manualCoverLabel(display)+(entry?.kind==='song'?coverSongMark(records.find(x=>x.type==='songs'&&x.id===entry.id)||{}):'')+(entry?.kind==='unreleased'||entry?.kind==='pastUnreleased'?' (未)':'')+'</strong>'+(arrangement?'<small class="setlist-arrangement">ライブ限定アレンジ ／ 原曲：'+esc(original)+'</small>':'')+tourPerformanceHtml(show,arrangement?original:name,entry);
 }
 function releaseOrdinal(r){if(r.type!=='releases')return '';const raw=String(r.kind||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');let category='';if(/ep|ミニアルバム/.test(raw))category='EP';else if(/アルバム|album/.test(raw))category='アルバム';else if(/シングル|single/.test(raw))category='シングル';else if(/配信|digital/.test(raw))category='配信';else return '';const classify=x=>{const k=String(x.kind||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');return /ep|ミニアルバム/.test(k)?'EP':/アルバム|album/.test(k)?'アルバム':/シングル|single/.test(k)?'シングル':/配信|digital/.test(k)?'配信':''};const ordered=records.filter(x=>x.type==='releases'&&classify(x)===category).sort((a,b)=>String(a.date||'9999-99-99').localeCompare(String(b.date||'9999-99-99'))||String(a.name||'').localeCompare(String(b.name||''),'ja')||String(a.id).localeCompare(String(b.id)));const index=ordered.findIndex(x=>x.id===r.id);return index<0?'':(index+1)+((index+1)%100>=11&&(index+1)%100<=13?'th':(index+1)%10===1?'st':(index+1)%10===2?'nd':(index+1)%10===3?'rd':'th')+category};
 function details(r){let blocks=[];if(r.type==='releases'&&releaseOrdinal(r))blocks.push('<section class="section card"><strong>'+esc(releaseOrdinal(r))+'</strong></section>');if(r.type==='releases'){const songs=linkedSongs(r);blocks.push('<section class="section card"><h2>収録曲 <span class="pill">'+songs.length+'曲</span></h2><p class="note">登録された曲順で表示しています。曲順の変更は下の「収録曲・曲順管理」から行えます。</p>'+(songs.length?'<ol style="list-style:none;padding:0;margin:0;display:grid;gap:8px">'+songs.map((x,i)=>'<li class="item" style="display:flex;align-items:center;gap:12px;justify-content:space-between"><span class="pill" style="min-width:36px;text-align:center;flex:none">'+String(i+1).padStart(2,'0')+'</span><div style="flex:1;min-width:0"><strong style="display:block;overflow-wrap:anywhere">'+esc(x.name)+'</strong>'+songCreditsSmall(x)+songTieupMarks(x)+songMvMarks(x)+(x.duration?'<small class="muted">演奏時間 '+esc(x.duration)+'</small>':'')+'</div><button type="button" class="outline" data-edit="'+esc(x.id)+'" aria-label="'+esc(x.name)+'を編集">編集</button></li>').join('')+'</ol>':'<p class="muted">収録曲はまだありません。楽曲を登録・編集して、この作品を「収録作品」に指定してください。</p>')+'</section>')}
