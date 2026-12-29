@@ -1,0 +1,1 @@
+既存app.jsのJSON書き出し形式（app/schemaVersion/records）を読み取り専用で検査。名称候補は自動統合しない。バックアップ本体をネットに送信しない。npm install / npm test / npm run build / npx vite。本編への連携は未実施。
