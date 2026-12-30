@@ -6,3 +6,5 @@ for(const [i,r] of data.records.entries()){if(!r||typeof r!=='object')continue;f
 export function issueBreakdown(result){return result.issues.reduce((counts,issue)=>{counts[issue.code]=(counts[issue.code]??0)+1;return counts;},{});}
 export function selectIssues(result,severity='all',query=''){const q=norm(query);return result.issues.filter(x=>(severity==='all'||x.severity===severity)&&(!q||norm(x.code+' '+x.message+' #'+(x.index+1)).includes(q)));}
 export function reportData(result){return {format:'band-history-audit-report',version:1,total:result.total,errors:result.errors,warnings:result.warnings,counts:result.counts,breakdown:issueBreakdown(result),issues:result.issues.map(x=>({...x}))};}
+
+export function issuePage(rows,page=1,size=100){if(!Array.isArray(rows)||!Number.isInteger(size)||size<1||size>500)throw Error('ページ条件が不正');const pages=Math.max(1,Math.ceil(rows.length/size)),current=Math.max(1,Math.min(pages,Number.isInteger(page)?page:1));return {rows:rows.slice((current-1)*size,current*size),current,pages,total:rows.length};}
