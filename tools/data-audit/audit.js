@@ -8,3 +8,6 @@ export function selectIssues(result,severity='all',query='',code=''){const q=nor
 export function reportData(result){return {format:'band-history-audit-report',version:1,total:result.total,errors:result.errors,warnings:result.warnings,counts:result.counts,breakdown:issueBreakdown(result),issues:result.issues.map(x=>({...x}))};}
 
 export function issuePage(rows,page=1,size=100){if(!Array.isArray(rows)||!Number.isInteger(size)||size<1||size>500)throw Error('ページ条件が不正');const pages=Math.max(1,Math.ceil(rows.length/size)),current=Math.max(1,Math.min(pages,Number.isInteger(page)?page:1));return {rows:rows.slice((current-1)*size,current*size),current,pages,total:rows.length};}
+
+// Export generated findings only, never original record fields.
+export function findingsCsv(rows){const cell=value=>{let s=String(value??'');if(/^[\s]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};return '\uFEFF'+[['レコード番号','重要度','検査分類','内容'],...rows.map(r=>[r.index+1,r.severity,r.code,r.message])].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';}
